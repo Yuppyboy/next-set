@@ -1,0 +1,8 @@
+{
+  "name":"next-set",
+  "version":"1.0.0-rc.2",
+  "description":"A read-only weight and rep calculator for Hevy.",
+  "private":true,
+  "engines":{"node":">=22.13.0"},
+  "scripts":{"start":"node --env-file-if-exists=.env server.mjs","test":"node --test test/*.test.mjs"}
+}

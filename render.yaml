@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: next-set
+    runtime: docker
+    numInstances: 1
+    envVars:
+      - key: APP_ORIGIN
+        sync: false
+      - key: HEVY_CLIENT_ID
+        sync: false
+      - key: HEVY_CLIENT_SECRET
+        sync: false
