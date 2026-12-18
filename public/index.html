@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Next Set · Hevy PR calculator</title><meta name="theme-color" content="#101112">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap top"><div class="brand"><svg viewBox="0 0 40 32" width="39" fill="currentColor" aria-hidden="true"><path d="M0 29 12 3h9L9 29zm14 0L26 3h9L23 29zm14 0 8-17 4 8-4 9z"/></svg>Next Set<span id="demoFlag">Demo</span></div><div class="toolbar"><button id="sync"></button><button id="settings" aria-label="Settings"></button></div></div></header>
+<main class="wrap"><div id="notice" role="status"></div>
+<div id="exercise"></div>
+<div class="grid" id="grid">
+<section class="card load" id="load"></section>
+<section class="card push" id="push" aria-live="polite"></section>
+<section class="card medals" id="medals"></section>
+<section class="card compare" id="compare"></section>
+</div>
+<div id="past"></div>
+<footer><span id="source"></span><div class="links"><button id="about">How targets work</button><a href="privacy.html" target="_blank" rel="noopener">Privacy</a></div></footer>
+</main>
+<dialog id="modal"><div class="modalhead"><h2 id="heading"></h2><button aria-label="Close" id="close"></button></div><div id="content"></div></dialog>
+<script src="model.js"></script><script src="data.js"></script><script src="app.js"></script>
+<script src="actions.js"></script></body></html>

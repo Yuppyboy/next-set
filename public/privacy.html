@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Next Set · Privacy</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg"></head>
+<body><main class="wrap legal">
+<a href="/" class="lime">Next Set</a>
+<h1>Privacy and permissions</h1>
+<p>Next Set is an independent training calculator for adults. You can explore synthetic workouts without connecting an account. CSV imports are read in this tab and never uploaded.</p>
+<h2>Connecting Hevy</h2>
+<p>Hevy handles sign-in and asks you to allow read-only workout access. Next Set uses the workout list to calculate record thresholds and training estimates. You can decline and continue with the demo. The app cannot change workouts or routines.</p>
+<p>Hevy sends the Next Set server account details and tokens during authorization. The server discards your profile details and refresh token, and provides a temporary HttpOnly session cookie for less than an hour. In the hosted edition the session uses an encrypted cookie that only the server can open. In the local Node edition the token stays in server memory. A separate sign-in cookie expires in ten minutes. The server processes workout pages in memory. Only workout IDs, dates, exercise names and identifiers, order, set types, reps and weights reach this page.</p>
+<h2>Who processes the data</h2>
+<p>Hevy, the operator and the web host process requests. The competition deployment uses ChatGPT Sites on Cloudflare. The app uses no analytics, ad trackers or external AI services. It does not sell data or train models. The host may process network metadata such as IP addresses. The application has no user database and does not log workout data or tokens.</p>
+<h2>Ending a session</h2>
+<p>Settings lets you disconnect and clear the data on screen. Close other open tabs too. Closing a tab clears its workout history, but the temporary session can remain until expiry. Revoke access in Hevy under Apps and AI plugins. An expired or revoked token clears connected history on the next authorization check. Only display preferences persist on this device.</p>
+<p>For data requests, use the developer contact on the Hevy app listing or contact the operator who provided this installation. Your original workout records remain in Hevy.</p>
+</main></body></html>
