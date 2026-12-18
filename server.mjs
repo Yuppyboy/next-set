@@ -45,7 +45,7 @@ export function application(config=process.env, upstream=fetch, now=Date.now) {
     res.setHeader('Cache-Control','private, no-store')
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://hevy.com")
     res.setHeader('X-Content-Type-Options','nosniff')
-    res.setHeader('Referrer-Policy','no-referrer')
+    res.setHeader('Referrer-Policy','same-origin')
     res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
     const json=(status,payload)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(payload))}
     const redirect=location=>{res.writeHead(303,{Location:location});res.end()}
@@ -69,7 +69,7 @@ export function application(config=process.env, upstream=fetch, now=Date.now) {
         const code=u.searchParams.get('code')
         if(!code || code.length>4096)return redirect('/?auth=invalid')
         const response=await upstream('https://hevy.com/api/token',{
-          method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+          method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),
           body:new URLSearchParams({grant_type:'authorization_code',code,client_id:config.HEVY_CLIENT_ID,client_secret:config.HEVY_CLIENT_SECRET})
         })
         if(!response.ok)return redirect('/?auth=failed')
@@ -112,7 +112,7 @@ export function application(config=process.env, upstream=fetch, now=Date.now) {
       session.active++
       try{
         const resp=await upstream('https://api.hevyapp.com/v1/workouts?page='+page+'&pageSize=10',{
-          headers:{Authorization:'Bearer '+session.access},redirect:'error',signal:AbortSignal.timeout(25000)
+          headers:{Authorization:'Bearer '+session.access},redirect:'manual',signal:AbortSignal.timeout(25000)
         })
         if([401,403].includes(resp.status)||!sessions.has(sid)||session.expires<=now()){
           sessions.delete(sid)
