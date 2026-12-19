@@ -5,6 +5,15 @@ for(const name of web){
  const type={html:'text/html',svg:'image/svg+xml',css:'text/css',js:'text/javascript'}[name.split('.').at(-1)]
  assets['/'+name]=[type+'; charset=utf-8',readFileSync('public/'+name,'utf8')]
 }
+// A separate immutable calculator for the original competition entry.
+// Only serve the allowlisted static files. Both versions use the same session.
+if(existsSync('archive/v1/index.html')){
+ for(const name of web){
+  assets['/submitted/'+name]=[assets['/'+name][0],readFileSync('archive/v1/'+name,'utf8')]
+ }
+ assets['/submitted/']=assets['/submitted/index.html']
+ assets['/index.html'][1]=assets['/index.html'][1].replace('<button id="about">','<a href="/submitted/">Labs entry (v1)</a><button id="about">')
+}
 for (const name of ['Next-Set.bundle','Next-Set.zip']) {
  if(existsSync('downloads/'+name)){
   const type=name.endsWith('.zip')?'application/zip':'application/octet-stream'
