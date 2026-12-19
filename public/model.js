@@ -34,7 +34,7 @@ function indexHistory(workouts,warm){
    if(!lifts.has(id))lifts.set(id,{id,name,group,type,body,h:[]})
    let l=lifts.get(id),ord=group==='other'?0:Math.min(3,counts[group]||0)
    if(!seen.has(id)){
-    let h={t:Date.parse(w.d),ord,sets:[],work:[]};seen.set(id,h);l.h.push(h)
+    let h={t:Date.parse(w.d),position:seen.size,ord,sets:[],work:[]};seen.set(id,h);l.h.push(h)
     if(work.length) counts[group]=ord+1
    }
    let h=seen.get(id);h.sets.push(...(warm?valid:work));h.work.push(...work)
@@ -82,6 +82,7 @@ function indexHistory(workouts,warm){
   })
   for(let i=2;i<=3;i++)l.effect[i].val=Math.min(l.effect[i].val,l.effect[i-1].val)
  }
+ repHabits(lifts)
  return lifts
 }
 function targets(l,w,done=0){
@@ -125,18 +126,144 @@ function defaultWeight(l){
  let s=l.recent[0]?.work||l.h[0].sets
  return l.body?s[0][0]:s.reduce((a,b)=>Math.abs(a[1]-10)<=Math.abs(b[1]-10)?a:b)[0]
 }
-function opportunities(l,step,o){
+function opportunities(l,step,o,completed=[],role="peak"){
+ const won=achieved(l,completed)
  let choices=[],loads=new Set(l.recent.slice(0,4).flatMap(h=>h.work.map(s=>s[0])))
  for(let w of [...loads])if(!l.body){loads.add(round(w+step));if(w>step)loads.add(round(w-step))}
  for(let w of loads){
-  let p=predict(l,w,o),t=targets(l,w)
+  let p=nextEstimate(l,w,o,completed,role),t=targets(l,w)
   if(!p.base||p.base<4||p.base>20||(!l.body&&w<Math.min(...l.recent.flatMap(f=>f.work.map(s=>s[0])))*.95))continue
   for(let k of l.body?['vol']:l.type==='bodyweight_weighted'?['max']:['vol','rm','max']){
    let reps=k==='max'?p.base:t[k]
-   if(!t[k]||reps>p.base+2||reps>22)continue
+   if(won.has(k)||!t[k]||reps>p.base+2||reps>22)continue
    let gap=reps-p.base
-   choices.push({w,k,reps:Math.max(p.base,reps),gap,score:Math.abs(gap-1)+Math.abs(reps-10)*.04+(p.same?0:.6)+(k==='max'?.3:0)})
+   choices.push({w,k,reps:Math.max(p.base,reps),gap,score:Math.abs(gap-1)+Math.abs(reps-10)*.04+(p.exact>=3?0:.6)+(k==='max'?.3:0)})
   }
  }
  return choices.sort((a,b)=>a.score-b.score)[0]
+}
+
+// Preserve the on-screen order of exercises when collecting recent rep habits.
+// The current session never enters this history. Warm-ups are never samples.
+function repHabits(lifts) {
+ const byTask={peak:[],first:[],second:[]}
+ for(const l of lifts.values()){
+  if(l.type!=='weight_reps')continue
+  const history=l.h.filter(h=>h.work.length)
+  for(let i=0;i+3<history.length;i++){
+   if(history[i+1].t-history[i+3].t>240*day)continue
+   const h=history[i]
+   for(const task of Object.keys(byTask)){
+    if(task==='second'&&h.work.length<2)continue
+    byTask[task].push([h.t,h.position,taskSet(h.work,task)[1]])
+   }
+  }
+ }
+ const habits={}
+ for(const [key,series] of Object.entries(byTask)){
+  series.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+  habits[key]=series.length?med(series.slice(-40).map(x=>x[2])):null
+ }
+ for(const l of lifts.values())l.habits=habits
+}
+function taskSet(sets,task){
+ if(task==='peak')return sets.reduce((a,b)=>b[0]>a[0]||b[0]===a[0]&&b[1]>a[1]?b:a)
+ return sets[Math.min(task==='first'?0:1,sets.length-1)]
+}
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+function weightedMiddle(rows,order){
+ const ranked=rows.map(s=>[s.r,.8**s.i*Math.exp(-8*Math.abs(s.d))/(1+(order===null?0:.75*Math.abs(s.ord-order)))]).sort((a,b)=>a[0]-b[0])
+ let remaining=ranked.reduce((sum,a)=>sum+a[1],0)/2
+ for(const [r,k] of ranked)if((remaining-=k)<=1e-10)return r
+ return ranked.at(-1)[0]
+}
+function personalEstimate(l,w,o,task,prior){
+ const rows=l.recent.map((h,i)=>{
+  const [u,r]=taskSet(h.work,task),d=Math.log(u/w)
+  return {r,u,i,ord:h.ord,d,k:.75**i*Math.exp(-6*Math.abs(d)),adjusted:r+clamp(d*12,-6,6)}
+ })
+ const slot=rows.reduce((z,s)=>z+s.k*s.adjusted,0)/rows.reduce((z,s)=>z+s.k,0)
+ const exact=rows.filter(s=>s.u===w), matched=rows.filter(s=>s.ord===o).length
+ const usual=l.habits?.[task]??med(rows.map(s=>s.r))
+ const middle=weightedMiddle(rows,null)
+ let value=med([middle,weightedMiddle(rows,o),slot,usual,usual])
+ let pairs=0,change=null
+ if(prior){
+  const [u,r]=prior
+  const deltas=l.recent.filter(h=>h.work.length>=2).map(h=>{
+   const [[u1,r1],[u2,r2]]=h.work
+   return r2-r1-clamp(14*Math.log(u1/u2),-6,6)
+  })
+  pairs=deltas.length
+  change=med([...deltas,-1,-1])
+  const transfer=r+14*clamp(Math.log(u/w),-.35,.35)+change
+  const short=med(rows.slice(0,4).map(s=>s.r+clamp(s.d*10,-4,4)))
+  const same=exact.length?med(exact.slice(0,3).map(s=>s.r)):med(rows.map(s=>s.r+clamp(s.d*12,-5,5)))
+  const baseline=.75*(.4*slot+.3*short+.3*same)+.25*10
+  value=.65*transfer+.35*baseline
+  // Only apply the even-rep tie preference to lifters with a clear pattern.
+  const recent=l.recent.flatMap(h=>h.work.slice(0,2))
+  if(recent.filter(s=>s[1]%2===0).length>=.75*recent.length)value=2*Math.round(value/2)
+ }
+ return {value,matched,exact:exact.length,pairs,change,usual,spread:rows.map(s=>s.adjusted)}
+}
+function nextEstimate(l,w,o,completed=[],role='peak'){
+ const ref=predict(l,w,o)
+ const task=completed.length?'second':role
+ const result={...ref,kind:'reference',task,number:completed.length+1}
+ if(!ref.base)return result
+ let spread=l.recent.map(h=>Math.max(...h.work.map(s=>l.body?s[1]:s[1]+clamp(12*Math.log(s[0]/w),-6,6))))
+ const weighted=l.type==='weight_reps'
+
+ const roleLoads=l.recent.map(h=>taskSet(h.work,task)[0])
+ const roleFits=!weighted||(task==='first'?w<=1.08*Math.max(...roleLoads):
+  task!=='peak'||w>=.85*Math.min(...roleLoads))
+ const eligible=weighted&&roleFits&&l.recent.length>=3&&predict({...l,effect:l.effect.map(()=>({val:0}))},w,o).base
+ if(eligible){
+  const a=personalEstimate(l,w,o,task,completed[0])
+  Object.assign(result,{kind:completed.length?'transition':'personal',base:Math.round(a.value),n:l.recent.length,matched:a.matched,exact:a.exact,pairs:a.pairs,change:a.change,usual:a.usual})
+  spread=a.spread
+ }
+ // A third or later set uses the observed adjacent transitions at this set
+ // number. Keep the live history local, without claiming a calibrated interval.
+ if(completed.length&&(!eligible||completed.length>1)){
+  const [lastW,lastR]=completed.at(-1),index=completed.length
+  const change=(a,b)=>l.body?0:clamp(14*Math.log(a/b),-5,5)
+  const deltas=l.recent.filter(h=>h.work.length>index).map(h=>{
+   const [a,x]=h.work[index-1],[b,y]=h.work[index]
+   return y-x-change(a,b)
+  })
+  const delta=med([...deltas,-1,-1])
+  const projection=lastR+change(lastW,w)+delta
+  result.base=Math.round(.75*projection+.25*ref.base)
+  Object.assign(result,{kind:'later',pairs:deltas.length,change:delta})
+ }
+ // Avoid suggesting a familiar rep count at a much heavier load.
+ if(weighted){
+  const bestAtOrAbove=l.recent.flatMap(h=>h.work).filter(([u])=>u>=w).map(([,r])=>r)
+  const ceiling=Math.max(...bestAtOrAbove,ref.base)+3
+  if(result.base>ceiling){
+   result.base=ceiling
+   result.limited=true
+  }
+ }
+ if(result.base<3||result.base>=30)return {why:'Too close to the limits of the rep estimate. Try another load.',task,number:completed.length+1}
+ const center=med(spread)
+ const radius=Math.max(1,Math.ceil(med(spread.map(x=>Math.abs(x-center)))))
+ result.low=Math.max(1,result.base-radius)
+ result.high=Math.min(30,result.base+radius)
+ result.push=result.base+1
+ result.roleFits=roleFits
+ return result
+}
+function achieved(l,completed){
+ const won=new Set()
+ let sum=0
+ for(const [w,r] of completed){
+  const t=targets(l,w,sum)
+  for(const k of ['vol','rm','max'])if(t[k]&&r>=t[k])won.add(k)
+  sum=round(sum+(l.body?1:w)*r)
+  if(sum>l.records.sum+1e-7)won.add('sum')
+ }
+ return won
 }

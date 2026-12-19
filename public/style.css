@@ -10,3 +10,49 @@ dialog{width:min(94%,500px);max-height:86dvh;overflow:auto;color:white;backgroun
 #demoFlag{font-size:.8rem;letter-spacing:0;color:#bcc0c5;font-weight:500;border-left:1px solid #424447;padding-left:12px;margin-left:5px}
 footer a{color:inherit}footer .links{display:flex;gap:16px}#notice{line-height:1.5}.breakdown{margin:14px 0 24px}.slot{display:grid;grid-template-columns:63px 1fr 55px;align-items:center;gap:10px;margin:12px 0;font-size:.93rem}.slot i{display:block;border-radius:4px;background:#96a08e;height:12px}.slot b{text-align:right}.slot.lime i{background:var(--lime)}.evidence{padding:16px;background:#242a20;border:1px solid #39422f;border-radius:12px;margin:0 0 15px}.evidence small{color:var(--muted)}.evidence .number{font-size:2rem;letter-spacing:-.04em}.fine{color:var(--muted);font-size:.88rem}
 @media(max-width:540px){.top{gap:5px}.toolbar{gap:7px}#sync{padding:7px 8px;font-size:.8rem}#sync svg{display:none}#demoFlag{font-size:.74rem;margin-left:1px;padding-left:7px}footer{align-items:start;flex-wrap:wrap}.brand{font-size:1.1rem}}
+
+/* Next Set 2 · in-session controls */
+#quick:not(:empty){border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+.quickHead,.lastSet,.goalLine,.roleRow,#logQuick,.repControl{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.quickHead,.lastSet,.goalLine,#quick small{font-size:.875rem}
+#logQuick{margin:10px 0 7px}
+.repControl,#logQuick .primary{flex:1;min-width:0;height:46px;border-radius:10px}
+.repControl{background:#111314;border:1px solid #404447;gap:0}
+.repControl input{min-width:0;width:100%;text-align:center;background:none;border:0;font-weight:680;appearance:textfield;-moz-appearance:textfield;font-size:1.1rem}
+.repControl input::-webkit-inner-spin-button,.repControl input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.repControl button{flex:none;width:42px;height:44px}
+.repControl button:hover{color:var(--lime)}
+#logQuick .primary{padding:0;margin:0}
+#quick small,.lastSet{display:block;color:var(--muted)}
+.lastSet{display:flex;color:var(--soft)}
+#undo{color:var(--lime)}
+.forecast{text-align:right;display:grid;font-size:.91rem;color:#c4cebb}
+.forecast b{font-size:1.15rem;color:#f2f8e7;font-weight:620;letter-spacing:-.035em}
+.goalLine{color:#d5e8b3;flex-wrap:wrap;gap:4px}
+.goalLine strong{font-weight:600;color:var(--gold)}
+.push p{font-size:.895rem;margin:7px 0 0;color:#c1c9b7}
+.pushbottom{padding-top:15px}
+.roleRow{margin-bottom:12px;padding:0 0 12px;border-bottom:1px solid #343e30}
+.roleRow .segments{margin:0;width:57%;min-width:153px}
+.roleRow button{font-size:.88rem;white-space:nowrap}
+.segments button{height:37px}
+.pushmain{margin:13px 0}
+.push .bar{margin-bottom:9px}
+.plate{height:106px}
+#quick .link:focus-visible,#quick button:focus-visible{outline-offset:1px}
+@media(max-width:730px){
+ .plate{height:66px}.caption{margin-top:3px}
+ #quick:not(:empty){margin-top:11px;padding-top:10px}
+ #logQuick{margin:7px 0 5px}.repControl,#logQuick .primary{height:42px}
+ .pushmain{margin:6px 0 10px}.push .bar{margin-bottom:7px}
+ .pushbottom{padding-top:10px}.roleRow{margin-bottom:9px;padding-bottom:8px}
+ .segments button{height:35px}.forecast b{font-size:1.06rem}
+ .goalLine,.push p,#quick small{font-size:.83rem}
+ .roleRow .segments{width:60%}
+}
+@media(max-width:385px){
+ .repControl button{width:33px}.forecast b{font-size:1rem}.forecast{font-size:.8rem}
+ .pushmain{gap:5px}.pushmain .unit{font-size:1.05rem;margin-left:6px}
+ #why,.push .kicker{letter-spacing:0;gap:3px}
+ .push .head{gap:3px}.goalLine{font-size:.78rem}.links{flex-wrap:wrap}
+}

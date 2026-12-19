@@ -16,16 +16,18 @@ function barbell(w,bar){
 let unit=cache.get('unit','lb'),original=demo(),mode='Demo',warm=cache.get('warm',false)
 const converted=workouts=>unit==='lb'?workouts:workouts.map(a=>({...a,x:a.x.map(([k,t,ss])=>[k,t,ss.map(([w,r,b])=>[round(w/2.20462),r,b])])}))
 let data=converted(original),lifts=indexHistory(data,warm),id='79D0BB3A',weight,step,order=0,logs=Object.create(null),busy=false,expanded=false
-const partial=false,steps=new Map()
+const partial=false,steps=new Map(),roles=new Map(),positions=new Map(),loads=new Map()
+const currentRole=()=>roles.get(id)||'peak'
+const estimate=(w,o=order)=>nextEstimate(lift(),w,o,sets(),currentRole())
 let lift=()=>lifts.get(id),sets=()=>logs[id]||[],total=()=>round(sets().reduce((a,[w,r])=>a+(lift().body?1:w)*r,0)),group=l=>({upper_back:'upper back',quadriceps:'quads',abdominals:'core',other:'same muscle'})[l.group]||l.group
 const isBar=l=>/barbell/i.test(l.name)&&!/ez bar/i.test(l.name)
 const increment=l=>steps.get(unit+l.id)??(unit==='kg'?2.5:/cable|dumbbell/i.test(l.name)?2.5:5)
 const title=l=>l.name.replace(/ \((Barbell|Dumbbell|Cable|Machine)\)$/i,''),equip=l=>l.name.match(/\((Barbell|Dumbbell|Cable|Machine)\)$/i)?.[1]
 const types={vol:'Set volume',rm:'Estimated 1RM',max:'Heaviest weight',sum:'Session volume'}
-function choose(i,w,o=0){
+function choose(i,w,o){
  id=lifts.has(i)?i:lifts.keys().next().value
  if(!id)return
- let l=lift();order=o;step=increment(l);weight=w??(mode==='Demo'&&id==='79D0BB3A'&&unit==='kg'?60:id==='79D0BB3A'&&l.h.some(h=>h.sets.some(s=>s[0]===135))?135:defaultWeight(l));expanded=false
+ let l=lift();order=o??positions.get(id)??0;step=increment(l);weight=w??loads.get(id)??(mode==='Demo'&&id==='79D0BB3A'&&unit==='kg'?60:id==='79D0BB3A'&&l.h.some(h=>h.sets.some(s=>s[0]===135))?135:defaultWeight(l));expanded=false
 
  draw()
 }
@@ -34,6 +36,7 @@ function draw(){
  $('exercise').innerHTML=`<div><button class="choose" id="choose" aria-label="Change exercise, ${esc(l.name)}">${esc(title(l))}${icon('down',25)}</button><div class="meta">${[equip(l),group(l)[0].toUpperCase()+group(l).slice(1),l.h.length+' session'+(l.h.length===1?'':'s')].filter(Boolean).map(s=>'<span>'+esc(s)+'</span>').join('')}</div></div><button class="alt" id="find">${icon('cup')}Find a PR</button>`
  $('choose').onclick=()=>pick(false);$('find').onclick=()=>pick(true)
  $('load').innerHTML=l.body?`<div class="head"><span class="kicker">${l.type==='bodyweight_assisted'?'Assisted':'Bodyweight'}</span></div><div class="plate">${barbell(100,false)}</div><div class="caption">Hevy counts completed reps${l.type==='bodyweight_assisted'?' across assistance levels':''}.</div>`:`<div class="head"><span class="kicker">${isBar(l)?'Bar weight · total':'Weight as logged'}</span><button class="step" id="step">± ${fmt(step)} ${unit} ${icon('down',14)}</button></div><div id="plate" class="plate"></div><div class="controls"><button class="round" id="minus" aria-label="Decrease weight">${icon('minus',24)}</button><label class="value"><input inputmode="decimal" enterkeyhint="done" id="weight" value="${weight}" aria-label="Weight in  ${unit}" maxlength="7"><span class="unit">${unit}</span></label><button class="round" id="plus" aria-label="Increase weight">${icon('plus',24)}</button></div><div id="caption" class="caption"></div>`
+ $('load').insertAdjacentHTML('beforeend','<div id="quick"></div>')
  if(!l.body){
   $('minus').onclick=()=>change(round(weight-step));$('plus').onclick=()=>change(round(weight+step));$('step').onclick=settings
   let el=$('weight');el.onfocus=()=>el.select();el.oninput=()=>{let n=Number(el.value.replace(',','.'));if(n>=.1&&n<=9999){weight=round(n);update()}else{$('caption').textContent='Enter 0.1 to 9,999 '+unit;$('push').style.opacity=$('medals').style.opacity=$('compare').style.opacity='.35'}}
@@ -44,8 +47,8 @@ function draw(){
 }
 function change(n){if(n>=.1&&n<=9999)weight=n;if($('weight'))$('weight').value=weight;update()}
 function update(){
- const l=lift(),p=predict(l,weight,order),t=targets(l,weight,total()),a=Date.now()-l.h[0].t<=90*day&&l.recent.length>=2?opportunities(l,step,order):null,assisted=l.type==='bodyweight_assisted',weighted=l.type==='bodyweight_weighted'
- const at=l.body?'':' at '+fmt(weight)+' '+unit
+ positions.set(id,order);loads.set(id,weight)
+ const l=lift(),p=estimate(weight),won=achieved(l,sets()),t=targets(l,weight,total()),a=Date.now()-l.h[0].t<=90*day&&l.recent.length>=2?opportunities(l,step,order,sets(),currentRole()):null,assisted=l.type==='bodyweight_assisted',weighted=l.type==='bodyweight_weighted'
  for(let key of ['push','medals','compare'])$(key).style.opacity=''
  if(!l.body){
   $('minus').disabled=weight<=step;$('plus').disabled=weight+step>9999
@@ -54,23 +57,14 @@ function update(){
   $('caption').textContent=ref.length?'Best working set here · '+reps(Math.max(...ref)):'No working sets at this weight'
  }
  let keys=l.body?['vol','sum']:weighted?['max']:['vol','rm','max','sum']
- let nearest=keys.filter(k=>k!=='sum'&&t[k]).sort((a,b)=>t[a]-t[b])[0],goal=t[nearest],diff=goal-p.push
+ let nearest=keys.filter(k=>k!=='sum'&&!won.has(k)&&t[k]).sort((a,b)=>t[a]-t[b])[0],goal=t[nearest],diff=goal-p.push
  if($('notice').dataset.attempt){delete $('notice').dataset.attempt;$('notice').textContent='';statusLine()}
- let note=p.why||((p.same?'Based on '+p.n+' session'+(p.n===1?'':'s')+at:'Estimated from '+p.n+' recent session'+(p.n===1?'':'s'))+'.')
- if(p.base&&order)note=(p.fresh?reps(p.fresh+1)+' fresh. ':'')+(p.matched?p.matched+' of '+p.n+' recent sessions in this position.':'No recent match in this slot. Using an estimate.')
- if(p.base&&p.n<3)note+=' Limited history.'
- if(p.base&&Date.now()-l.h[0].t>day*90)note='Last trained '+date(l.h[0].t)+'. Treat this as a historical estimate.'
- let line=goal&&diff>0&&diff<=6?goal:Math.min(34,p.push+2)
- $('push').innerHTML=`<div class="head"><span class="kicker">${icon('bolt',16)}Stretch target</span><button class="subtle" id="why">Why this target ${icon('info',16)}</button></div>
- ${p.base?`<div class="pushmain"><div><span class="number">${p.push}</span><span class="unit">reps</span></div><span class="badge">${goal&&diff<=0?'PR in range':'+1 over '+p.base+' expected'}</span></div>
- <div class="bar" aria-hidden="true">${Array.from({length:Math.min(line,40)},(_,i)=>'<i class="'+(i+1===p.push?'target':i<p.base?'filled':i+1===goal?'goal':'')+'"></i>').join('')}</div>`:'<h2 style="margin:18px 0 8px">No reliable rep target</h2>'}
- <p>${note}</p><div class="pushbottom"><div class="sub">Exercise order for ${group(l)}</div><div class="segments">${['Fresh','2nd','3rd','4th+'].map((s,i)=>`<button data-order="${i}" aria-pressed="${order===i}">${s}</button>`).join('')}</div></div>`
- $('why').onclick=()=>why(p)
+ renderPrediction(l,p,goal,diff,weighted)
  document.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>{order=+b.dataset.order;update();document.querySelector('[data-order="'+order+'"]').focus({preventScroll:true})})
  $('medals').innerHTML=`<div class="head"><h2>${partial?'Provisional targets':'Medal targets'}</h2><button class="subtle" id="warm">Warm-ups ${warm?'on':'off'} ${icon('down',15)}</button></div>`+keys.map(k=>{
   let rec=l.records[k],s=l.best[k],label=l.body?(k==='vol'?'Best set':'Session reps'):types[k],sub=l.body?'Record · '+reps(rec):k==='sum'?'Record · '+fmt(rec)+' '+unit:k==='max'?'Record · '+fmt(rec)+' '+unit:fmt(s.w)+' × '+s.r+(s.b?' (W)':'')+' · '+fmt(round(rec))+' '+unit
-  let n=t[k],value=n?reps(n):k==='max'?fmt(round(weight+step*(Math.floor((rec-weight)/step+1e-7)+1)))+' '+unit:k==='sum'?'Beaten':'Out of range'
-  let extra=k==='sum'?(!n?'this session':total()?'more across sets':'across sets'):k==='max'?(n?'at this load':'× 1 rep'):!n?'30-rep cap':p.push?(n>p.push?'+'+(n-p.push)+' vs target':n===p.push?'at target':'within target'):'in one set'
+  let n=t[k],value=won.has(k)?'Beaten':n?reps(n):k==='max'?fmt(round(weight+step*(Math.floor((rec-weight)/step+1e-7)+1)))+' '+unit:k==='sum'?'Beaten':'Out of range'
+  let extra=won.has(k)?'in this tally':k==='sum'?(!n?'this session':total()?'more across sets':'across sets'):k==='max'?(n?'at this load':'× 1 rep'):!n?'30-rep cap':p.push?(n>p.push?'+'+(n-p.push)+' vs target':n===p.push?'at target':'within target'):'in one set'
   return `<div class="medal">${medal(k)}<div class="label"><b>${label}</b><small>${sub}</small></div><div class="measure"><strong class="${k===nearest?'gold':''}">${value}</strong><small>${extra}</small></div></div>`
  }).join('')+(weighted?'<p class="foot">Weighted bodyweight volume needs additional data.</p>':`<div class="more"><span class="sub">${total()?fmt(total())+(l.body?' reps':' '+unit)+' done':'Session tally'}</span><button class="link" id="tally">${icon('plus',16)}${sets().length?'Edit sets':'Add completed sets'}</button></div>`)
  $('warm').onclick=settings;if($('tally'))$('tally').onclick=tally
@@ -80,9 +74,62 @@ function update(){
   let count=expanded?11:5,min=Math.min(Math.floor((weight-.01)/step),Math.floor(count/2))
   let ws=Array.from({length:count},(_,i)=>round(weight+(i-min)*step)).filter(w=>w>0&&w<=9999)
   $('compare').innerHTML=`<div class="head"><h2>Compare loads</h2><button class="subtle" id="expand">${expanded?'Fewer':'More'} weights ${icon('down',15)}</button></div><div class="row headings"><span>Load (${unit})</span><span>Stretch</span><span>Set vol.</span><span>1RM PR</span></div>`+ws.map(w=>{
-  let result=targets(l,w),est=predict(l,w,order)
+  let result=targets(l,w),est=estimate(w)
   return `<button class="row ${w===weight?'active':''}" data-weight="${w}"><span>${fmt(w)}</span><span>${est.push||'–'}</span><span>${result.vol}</span><span>${result.rm||'–'}</span></button>`
-  }).join('')+`<div class="foot">All targets in reps. Tap a row to change weight.</div>`+(a?`<div class="more"><span class="sub">Nearby ${types[a.k].toLowerCase().replace('1rm','1RM')} PR</span><button id="nearby" class="link">${fmt(a.w)} ${unit} × ${a.reps}</button></div>`:'')
+  }).join('')+`<div class="foot">Reps to beat your saved history. Tap a row to change weight.</div>`+(a?`<div class="more"><span class="sub">Nearby ${types[a.k].toLowerCase().replace('1rm','1RM')} PR</span><button id="nearby" class="link">${fmt(a.w)} ${unit} × ${a.reps}</button></div>`:'')
   $('expand').onclick=()=>{expanded=!expanded;update()};document.querySelectorAll('[data-weight]').forEach(b=>b.onclick=()=>change(+b.dataset.weight));if($('nearby'))$('nearby').onclick=()=>{change(a.w);attempt(a)}
+ }
+}
+
+function renderPrediction(l,p,goal,diff,weighted){
+ const count=sets().length
+ const stale=Date.now()-l.h[0].t>90*day
+ let note=p.why
+ if(p.base){
+  if(stale)note='Last trained '+date(l.h[0].t)+'. Treat this as a historical estimate.'
+  else if(count){
+   const [w,r]=sets().at(-1)
+   note='Last set · '+(l.body?'':fmt(w)+' '+unit+' × ')+reps(r)+(p.pairs?' · '+p.pairs+' paired session'+(p.pairs===1?'':'s'):' · Limited history')
+  }else if(p.kind==='personal'){
+   note=p.exact+' of '+p.n+' recent '+(p.task==='first'?'first':'top')+' sets at this load · '+p.matched+' in this position'
+  }else{
+   note=order?(p.fresh?reps(p.fresh+1)+' stretch when fresh. ':'')+(p.matched||0)+' of '+p.n+' sessions in this position.':
+   (p.same?'Same load':'Estimated')+' · '+p.n+' recent session'+(p.n===1?'':'s')+(p.n<3?' · Limited history':'')
+  }
+ }
+ const bars=p.base?Math.min(36,goal&&diff>0&&diff<=5?goal:p.push+2):0
+ const badge=!goal?'':diff<=0?'PR in range':diff<=5?diff+' more for a PR':''
+ const canSwitch=!count&&!l.body&&!weighted
+ $('push').innerHTML=`<div class="head"><span class="kicker">${icon('bolt',16)}${count?'Set '+(count+1)+' target':'Stretch target'}</span><button class="subtle" id="why">Why this target ${icon('info',16)}</button></div>
+ ${p.base?`<div class="pushmain"><div><span class="number">${p.push}</span><span class="unit">reps</span></div>
+ <div class="forecast"><b>${p.base} expected</b><span>${p.low}–${p.high} rep range</span></div></div>
+ <div class="bar" aria-hidden="true">${Array.from({length:bars},(_,i)=>'<i class="'+(i+1===p.push?'target':i<p.base?'filled':i+1===goal?'goal':'')+'"></i>').join('')}</div>
+ <div class="goalLine"><span>Stretch · one extra rep</span>${badge?'<strong>'+badge+'</strong>':''}</div>`:'<h2 style="margin:18px 0 8px">No reliable rep target</h2>'}
+ <p>${note}</p>
+ <div class="pushbottom">
+ ${canSwitch?`<div class="roleRow"><span class="sub">Forecast for</span><div class="segments" role="group" aria-label="Forecast for">${['peak','first'].map((k,i)=>'<button data-role="'+k+'" aria-pressed="'+(currentRole()===k)+'">'+['Top set','First set'][i]+'</button>').join('')}</div></div>`:''}
+ <div class="sub">Exercise order for ${group(l)}</div><div class="segments" role="group" aria-label="Exercise order">${['Fresh','2nd','3rd','4th+'].map((s,i)=>`<button data-order="${i}" aria-pressed="${order===i}">${s}</button>`).join('')}</div></div>`
+ $('why').onclick=()=>why(p)
+ document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{
+  roles.set(id,b.dataset.role);update()
+  document.querySelector('[data-role="'+currentRole()+'"]').focus({preventScroll:true})
+ })
+ const panel=$('quick')
+ panel.innerHTML=''
+ if(weighted)return
+ panel.innerHTML=`<div class="quickHead"><b>Set ${count+1} · ${l.body?'Bodyweight':fmt(weight)+' '+unit}</b><button class="link" id="openTally">${count?'Edit sets ('+count+')':'Session tally'}</button></div>
+ <form id="logQuick"><div class="repControl"><button type="button" id="lessRep" aria-label="One fewer rep">${icon('minus',16)}</button><input aria-label="Completed reps" id="quickReps" type="number" min="1" max="999" required step="1" inputmode="numeric" placeholder="Reps" value="${p.base||''}"><button type="button" id="moreRep" aria-label="One more rep">${icon('plus',16)}</button></div><button class="primary" type="submit">Add set</button></form>
+ ${count?`<div class="lastSet"><span>${sets().slice(-3).map(([w,r])=>l.body?reps(r):fmt(w)+' × '+r).join(' &nbsp;·&nbsp; ')}</span><button class="subtle" id="undo">Undo</button></div>`:'<small>Completed reps · stays in this tab</small>'}`
+ const entry=$('quickReps')
+ entry.onfocus=()=>entry.select()
+ $('lessRep').onclick=()=>entry.value=clamp((Number(entry.value)||1)-1,1,999)
+ $('moreRep').onclick=()=>entry.value=clamp(Number(entry.value)+1,1,999)
+ $('openTally').onclick=tally
+ if(count)$('undo').onclick=()=>{sets().pop();update()}
+ $('logQuick').onsubmit=e=>{
+  e.preventDefault()
+  if(!entry.reportValidity())return
+  ;(logs[id]??=[]).push([l.body?1:weight,Number(entry.value)])
+  update()
  }
 }
