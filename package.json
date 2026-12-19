@@ -1,6 +1,6 @@
 {
   "name":"next-set",
-  "version":"1.0.0-rc.2",
+  "version":"2.0.0",
   "description":"A read-only weight and rep calculator for Hevy.",
   "private":true,
   "engines":{"node":">=22.13.0"},
