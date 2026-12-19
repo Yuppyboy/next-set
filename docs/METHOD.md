@@ -15,7 +15,17 @@ For example, the demo has a set-volume best of 1,620 lb and an estimated 1RM bes
 
 All four thresholds refer to weighted rep exercises. Bodyweight and assisted records use rep totals. The app withholds a stretch estimate for assisted or weighted bodyweight movements when assistance or effective load is unclear. For weighted bodyweight exercises only the added-weight record is shown. Timed and distance activities are excluded. Records are reconstructed from accessible workouts and may differ from the official app because of units, missing history, reset dates, custom exercise types or warm-up treatment.
 
-## Stretch estimate
+## Version 2 forecasts
+
+The app estimates completed reps at the chosen weight. For a top set, the example from each workout is the most reps at the heaviest working load. For a first set, it is the opening working set. The stretch adds one rep. Thresholds always use the record arithmetic above.
+
+- With at least three recent sessions at comparable weights, the forecast takes the median of five values. Two are weighted medians favoring recent sessions and similar loads, one of which also favors matching positions. A third averages reps adjusted for the load difference. The last two are copies of the lifter’s typical rep count for that role across up to 40 recent qualifying examples. This stabilizes estimates for individual lifts.
+- For set two, 65% comes from the actual first set, adjusted for the load change and median historical first-to-second rep change. Two assumed one-rep drops reduce the effect of sparse history. The remaining 35% combines recent second-set history, using the only working set in single-set sessions, and a ten-rep prior. If at least 75% of recent opening pairs’ reps are even, the result rounds to an even count.
+- Later sets use the most recent set and the corresponding adjacent set changes from past workouts, blended 75/25 with the reference estimate below. Only completed sets in this tab influence the current tally. No historical record gets rewritten. Find a PR skips categories already beaten in the tally.
+- The reference estimate limits extrapolation. A first set more than 8% above the heaviest recent opener or a top set more than 15% below the lightest recent top load uses the reference. A weighted estimate cannot exceed the higher of the reference and recent reps at this weight or heavier by more than three reps.
+- The displayed range uses the median absolute deviation of load-adjusted historical reps, rounded up with a minimum radius of one. It describes variation. It has no guaranteed coverage. These fixed rules can reflect programming choices as much as ability.
+
+## Reference estimate and fallback
 
 1. Select up to eight working sessions in the 240 days ending at the latest performance of the lift. Prefer the exact load if it occurs in at least three sessions. Otherwise take the closest working weight per session. Convert via Hevy’s percentage table. Reps-only lifts use reps.
 2. Count earlier working exercises for the same inferred primary muscle. An unrelated movement does not count. Review the displayed muscle group for unusual names. Unknown groups default to fresh in historical comparisons.
